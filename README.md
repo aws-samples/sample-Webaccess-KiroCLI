@@ -490,111 +490,127 @@ cd frontend && npm install && npm run build
 
 ## Troubleshooting
 
-### v1.1 Specific Issues
+### Common Deployment Issues
 
-#### Terminal shows "404 Not Found" after upgrade
+#### SAML login fails with `invalid_response` error
 
-The terminal URL format changed in v1.1. Old sessions need to be closed and restarted.
+**Cause**: SAML_IDP_X509_CERT certificate not configured in AWS Secrets Manager.
+
+**Solution**:
 
 ```bash
-# Check if Nginx config is correct
-sudo nginx -t
-cat /etc/nginx/conf.d/gotty_routes.conf
+# 1. Get certificate from IAM Identity Center console
+# 2. Create or update secret with certificate
+aws secretsmanager update-secret \
+  --secret-id kirocli-platform/production \
+  --region cn-northwest-1 \
+  --secret-string '{
+    "SECRET_KEY": "your-secret-key",
+    "SAML_IDP_X509_CERT": "-----BEGIN CERTIFICATE-----\nYOUR_CERT_HERE\n-----END CERTIFICATE-----"
+  }'
 
-# Restart backend to regenerate routes
+# 3. Restart backend
 sudo systemctl restart kirocli-backend
 ```
 
-#### IP Whitelist not working
+**Verify**:
+- Certificate includes `-----BEGIN CERTIFICATE-----` and `-----END CERTIFICATE-----`
+- EC2 IAM Role has `secretsmanager:GetSecretValue` permission
+- Secret name matches `SECRETS_MANAGER_SECRET_NAME` in `.env`
+
+#### Terminal shows "connection close" or black screen
+
+**Cause**: KIRO_CLI_PATH not configured in `.env` file.
+
+**Solution**:
 
 ```bash
-# Verify Nginx geo module is loaded
-nginx -V 2>&1 | grep http_geo_module
-
-# Check whitelist config
-cat /etc/nginx/conf.d/ip_whitelist.conf
-
-# Test from allowed IP
-curl -I http://<EC2_IP>:3000
-```
-
-#### SNS alerts not sending
-
-```bash
-# Verify IAM role has SNS:Publish permission
-aws sts get-caller-identity
-
-# Check SNS topic ARN in database
-sqlite3 ~/kirocli-platform/backend/data.db \
-  "SELECT value FROM system_config WHERE key='sns_topic_arn';"
-
-# Test SNS from backend
-cd ~/kirocli-platform/backend
-source .venv/bin/activate
-python -c "import boto3; sns = boto3.client('sns', region_name='cn-northwest-1'); print(sns.publish(TopicArn='YOUR_ARN', Message='Test'))"
-```
-
-### General Issues
-
-#### Terminal shows black screen / "connection close"
-
-```bash
+# Fix KIRO_CLI_PATH
 which kiro-cli
 sed -i "s|KIRO_CLI_PATH=.*|KIRO_CLI_PATH=$(which kiro-cli)|" \
   ~/kirocli-platform/backend/.env
 sudo systemctl restart kirocli-backend
 ```
 
-Other causes:
+**Other causes**:
 - Kiro CLI not authenticated (run `kiro-cli` manually to complete login first)
 - Nginx configuration error (check `sudo nginx -t`)
-- **v1.1:** Gotty routes not configured (check `/etc/nginx/conf.d/gotty_routes.conf`)
+- Gotty routes not configured (check `/etc/nginx/conf.d/gotty_routes.conf`)
 
-### Terminal URL 404 error (v1.1)
+#### SAML "No access" error after login
+
+**Cause**: Subject attribute mapping incorrect in IAM Identity Center.
+
+**Solution**:
+- In IAM Identity Center console, go to your SAML application
+- Check **Attribute mappings** tab
+- Ensure Subject is mapped to `${user:email}` with format `emailAddress`
+- Do NOT use `${user:name}`
+
+#### Backend fails to start
+
+**Check logs**:
 
 ```bash
-# Check Nginx configuration
-sudo nginx -t
-cat /etc/nginx/conf.d/gotty_routes.conf
-
-# Check Nginx error log
-sudo tail -50 /var/log/nginx/error.log
-
-# Restart backend to regenerate routes
-sudo systemctl restart kirocli-backend
+sudo journalctl -u kirocli-backend -n 50 --no-pager
 ```
 
-### Backend fails to start (disk full)
+**Common causes**:
+- Secrets Manager secret not found → Create secret with required fields
+- Database locked → Stop backend, remove lock file, restart
+- Port 8000 already in use → Kill conflicting process
+
+#### Frontend build fails (OOM)
+
+**Solution**:
 
 ```bash
-df -h /
-sudo apt clean
-sudo journalctl --vacuum-time=3d
-```
+# Add swap space
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
 
-### Frontend build killed (OOM)
-
-```bash
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
-sudo mkswap /swapfile && sudo swapon /swapfile
+# Retry build
+cd ~/kirocli-platform/frontend
 npm run build
 ```
 
-### Nginx 500 error
+#### Nginx 500 error
+
+**Solution**:
 
 ```bash
-chmod 755 /home/ubuntu
-chmod -R 755 /home/ubuntu/vue-kirocli-platform/frontend/dist
+# Fix permissions
+chmod 755 $HOME
+chmod -R 755 ~/kirocli-platform/frontend/dist
+
+# Restart Nginx
 sudo systemctl restart nginx
 ```
 
-### SAML `invalid_response`
+### Verification Commands
 
-Verify `SAML_SP_ACS_URL` in `.env` exactly matches the Application ACS URL in IAM Identity Center. A common mistake is a duplicated `https:` prefix in `SAML_IDP_SSO_URL`.
+```bash
+# Check all services status
+sudo systemctl status kirocli-backend
+sudo systemctl status nginx
 
-### SAML "No access" error
+# Check backend health
+curl http://127.0.0.1:8000/api/v1/health
 
-Set Subject mapping to `${user:email}` with format `emailAddress`. Do not use `${user:name}`.
+# Check backend logs
+sudo journalctl -u kirocli-backend -f
+
+# Check Nginx logs
+sudo tail -f /var/log/nginx/error.log
+
+# Verify KIRO_CLI_PATH
+grep "KIRO_CLI_PATH" ~/kirocli-platform/backend/.env
+
+# Check Gotty processes
+ps aux | grep gotty
+```
 
 ---
 
