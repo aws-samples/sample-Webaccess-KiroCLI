@@ -256,6 +256,220 @@ After completing these steps:
 
 ---
 
+## Configuring AWS Secrets Manager (Post-Installation)
+
+After running the installation script, you need to configure AWS Secrets Manager to store sensitive credentials securely.
+
+### Why Use Secrets Manager?
+
+Secrets Manager provides:
+- Centralized secret storage
+- Automatic secret rotation detection
+- Secure access via IAM roles (no credentials in files)
+- Audit trail of secret access
+
+### Step 1: Prepare Secret Values
+
+You'll need two values for the secret:
+
+#### 1. SECRET_KEY (Application Secret)
+
+Generate a random 64-character hexadecimal string:
+
+```bash
+openssl rand -hex 32
+```
+
+**Example output**:
+```
+a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2
+```
+
+**Save this value** - you'll use it in the next step.
+
+#### 2. SAML_IDP_X509_CERT (IAM Identity Center Certificate)
+
+You should have already downloaded this certificate in [Step 7.3](#73-saml-idp-x509-certificate).
+
+The certificate should look like this:
+
+```
+-----BEGIN CERTIFICATE-----
+MIIDXTCCAkWgAwIBAgIJAKL0UG+mRKzBMA0GCSqGSIb3DQEBCwUAMEUxCzAJBgNV
+BAYTAkFVMRMwEQYDVQQIDApTb21lLVN0YXRlMSEwHwYDVQQKDBhJbnRlcm5ldCBX
+aWRnaXRzIFB0eSBMdGQwHhcNMTcwODI4MTUyMzI0WhcNMTgwODI4MTUyMzI0WjBF
+... (more lines) ...
+-----END CERTIFICATE-----
+```
+
+> **Important**: Include the `-----BEGIN CERTIFICATE-----` and `-----END CERTIFICATE-----` lines.
+
+### Step 2: Create Secret in AWS Secrets Manager
+
+#### Option A: Using AWS Console (Recommended for First Time)
+
+1. Open AWS Console and navigate to **AWS Secrets Manager**
+2. Click **Store a new secret**
+3. Select **Other type of secret**
+4. In the **Key/value** section, click **Plaintext** tab
+5. Paste the following JSON (replace the values with your actual values):
+
+```json
+{
+  "SECRET_KEY": "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2",
+  "SAML_IDP_X509_CERT": "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAKL0UG+mRKzBMA0GCSqGSIb3DQEBCwUAMEUxCzAJBgNV\nBAYTAkFVMRMwEQYDVQQIDApTb21lLVN0YXRlMSEwHwYDVQQKDBhJbnRlcm5ldCBX\n...\n-----END CERTIFICATE-----"
+}
+```
+
+**Important Notes**:
+- Replace `SECRET_KEY` value with the one you generated
+- Replace `SAML_IDP_X509_CERT` value with your actual certificate
+- For the certificate, replace newlines with `\n` (the console will handle this automatically if you paste in Plaintext mode)
+
+6. Click **Next**
+7. Enter **Secret name**: `kirocli-platform/production` (or the name you specified during installation)
+8. Optionally add a description: `KiroCLI Platform production secrets`
+9. Click **Next**
+10. **Disable automatic rotation** (not needed for this use case)
+11. Click **Next**
+12. Review and click **Store**
+
+#### Option B: Using AWS CLI
+
+```bash
+# Set your values
+SECRET_KEY="a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2"
+CERT_FILE="/path/to/downloaded/certificate.pem"
+
+# Read certificate content
+CERT_CONTENT=$(cat "$CERT_FILE")
+
+# Create secret
+aws secretsmanager create-secret \
+  --name kirocli-platform/production \
+  --region cn-northwest-1 \
+  --description "KiroCLI Platform production secrets" \
+  --secret-string "{
+    \"SECRET_KEY\": \"$SECRET_KEY\",
+    \"SAML_IDP_X509_CERT\": \"$CERT_CONTENT\"
+  }"
+```
+
+**If the secret already exists**, use `update-secret` instead:
+
+```bash
+aws secretsmanager update-secret \
+  --secret-id kirocli-platform/production \
+  --region cn-northwest-1 \
+  --secret-string "{
+    \"SECRET_KEY\": \"$SECRET_KEY\",
+    \"SAML_IDP_X509_CERT\": \"$CERT_CONTENT\"
+  }"
+```
+
+### Step 3: Verify Secret Configuration
+
+Verify the secret was created correctly:
+
+```bash
+aws secretsmanager get-secret-value \
+  --secret-id kirocli-platform/production \
+  --region cn-northwest-1 \
+  --query SecretString \
+  --output text | jq .
+```
+
+You should see output like:
+
+```json
+{
+  "SECRET_KEY": "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6...",
+  "SAML_IDP_X509_CERT": "-----BEGIN CERTIFICATE-----\n..."
+}
+```
+
+### Step 4: Verify IAM Permissions
+
+Ensure your EC2 IAM Role has the required permissions:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SecretsManagerRead",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:GetSecretValue",
+        "secretsmanager:DescribeSecret"
+      ],
+      "Resource": "arn:aws:secretsmanager:cn-northwest-1:*:secret:kirocli-platform-*"
+    }
+  ]
+}
+```
+
+### Step 5: Restart Backend Service
+
+After configuring the secret, restart the backend to load the new values:
+
+```bash
+sudo systemctl restart kirocli-backend
+```
+
+### Step 6: Verify Backend Loaded Secrets
+
+Check the backend logs to confirm secrets were loaded successfully:
+
+```bash
+sudo journalctl -u kirocli-backend -n 50 --no-pager | grep -i "secret\|startup"
+```
+
+You should see messages indicating successful startup without errors.
+
+### Troubleshooting Secrets Manager
+
+#### Error: "Unable to retrieve secret"
+
+**Cause**: IAM role doesn't have permission or secret doesn't exist.
+
+**Solution**:
+1. Verify secret exists: `aws secretsmanager describe-secret --secret-id kirocli-platform/production --region cn-northwest-1`
+2. Check IAM role permissions (see Step 4 above)
+3. Verify EC2 instance has the IAM role attached
+
+#### Error: "Invalid certificate format"
+
+**Cause**: Certificate is not properly formatted in the secret.
+
+**Solution**:
+1. Ensure certificate includes `-----BEGIN CERTIFICATE-----` and `-----END CERTIFICATE-----`
+2. If using AWS Console, paste in Plaintext mode (it handles newlines automatically)
+3. If using CLI, ensure newlines are preserved in the certificate string
+
+#### Backend fails to start after configuring Secrets Manager
+
+**Cause**: Secret values are incorrect or missing.
+
+**Solution**:
+1. Verify both `SECRET_KEY` and `SAML_IDP_X509_CERT` are present in the secret
+2. Check backend logs: `sudo journalctl -u kirocli-backend -n 100 --no-pager`
+3. Temporarily disable Secrets Manager to test:
+   ```bash
+   # Edit backend/.env
+   SECRETS_MANAGER_ENABLED=false
+   SECRETS_MANAGER_FALLBACK_TO_ENV=true
+   
+   # Add values directly to .env for testing
+   SECRET_KEY=your_generated_key
+   SAML_IDP_X509_CERT="-----BEGIN CERTIFICATE-----..."
+   
+   # Restart
+   sudo systemctl restart kirocli-backend
+   ```
+
+---
+
 ## Next Steps
 
 Now you're ready to proceed with the installation:
@@ -263,7 +477,8 @@ Now you're ready to proceed with the installation:
 1. [Install Kiro CLI](../README.md#installing-kiro-cli-required-before-deployment)
 2. Clone the project code
 3. Run the installation script (`./scripts/install.sh`)
-4. Configure AWS Secrets Manager (post-installation)
+4. Configure AWS Secrets Manager (follow the steps above)
+5. Verify deployment
 
 ---
 

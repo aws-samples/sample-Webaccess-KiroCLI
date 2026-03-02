@@ -614,6 +614,38 @@ ps aux | grep gotty
 
 ---
 
+## Monthly Cost Estimate
+
+### Running Costs (China Ningxia Region)
+
+| Team Size | Configuration | Monthly Cost | Per User |
+|-----------|--------------|--------------|----------|
+| **10-20 users** | t3.medium + 20GB | ¥329/month | ¥16.45/month |
+| **50-100 users** | t3.large + 50GB | ¥683/month | ¥13.66/month |
+| **100+ users** | t3.xlarge + 100GB + ALB | ¥1,385/month | ¥13.85/month |
+
+### Cost Breakdown (Small Team Example)
+
+| Item | Specification | Monthly Cost |
+|------|--------------|--------------|
+| EC2 Instance | t3.medium (2 vCPU, 4GB RAM) | ¥306.60 |
+| EBS Storage | gp3 20GB | ¥16.00 |
+| Data Transfer | 10GB outbound | ¥6.00 |
+| IAM Identity Center | Free | ¥0 |
+| Secrets Manager | 1 secret | ¥0.40 |
+| **Total** | | **¥329/month** |
+
+### Cost Optimization Tips
+
+💡 **Reserved Instances**: Save 30-50% on EC2 costs
+
+💡 **Schedule Start/Stop**: Save 60% by running only during business hours
+
+💡 **Spot Instances**: Save 70% for dev/test environments
+
+
+---
+
 ## License
 
 MIT
