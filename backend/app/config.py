@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     SAML_SP_ACS_URL: Optional[str] = None
     SAML_SP_PRIVATE_KEY: Optional[str] = None
 
+    # AWS IAM Identity Center portal 登出 URL（用于切换账号）
+    # 格式: https://start.<region>.home.awsapps.cn/directory/<directory-id>/signout
+    # 或全球区: https://start.awsapps.com/directory/<directory-id>/signout
+    PORTAL_SIGNOUT_URL: Optional[str] = None
+
     IAM_IDENTITY_STORE_ID: str = ""
     AWS_REGION: str = "us-east-1"
 

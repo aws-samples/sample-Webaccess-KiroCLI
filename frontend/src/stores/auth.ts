@@ -76,6 +76,17 @@ export const useAuthStore = defineStore('auth', () => {
       await apiLogout()
     } finally {
       user.value = null
+      // 尝试获取 portal 登出 URL，有则跳转（清除 IAM Identity Center session）
+      try {
+        const res = await import('axios').then(m => m.default.get('/api/v1/auth/portal-info'))
+        const portalSignoutUrl = res.data?.data?.portal_signout_url
+        if (portalSignoutUrl) {
+          window.location.href = portalSignoutUrl
+          return
+        }
+      } catch {
+        // 静默失败，降级到普通登录页跳转
+      }
       window.location.href = '/login'
     }
   }

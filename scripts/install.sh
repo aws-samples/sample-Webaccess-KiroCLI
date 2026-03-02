@@ -317,10 +317,36 @@ fi
 
 if [ "$CONFIGURE_ENV" = true ]; then
     echo_info "请提供以下配置信息："
-    
+    echo_info "（可在 AWS IAM Identity Center 控制台 → Applications → 你的应用 → SAML 配置 中找到）"
+    echo ""
+
+    echo_info "SAML IDP Entity ID"
+    echo_info "  来源: IAM Identity Center 控制台 → Settings → Identity source → Issuer URL"
+    echo_info "  示例: https://portal.sso.cn-northwest-1.amazonaws.com.cn/saml/assertion/NTAwMzYz..."
     read -p "SAML IDP Entity ID: " SAML_IDP_ENTITY_ID
+    echo ""
+
+    echo_info "SAML IDP SSO URL"
+    echo_info "  来源: IAM Identity Center 控制台 → Applications → 你的应用 → SAML metadata → IdP SSO URL"
+    echo_info "  示例: https://portal.sso.cn-northwest-1.amazonaws.com.cn/saml/assertion/NTAwMzYz..."
+    echo_info "  注意: 通常与 Entity ID 相同"
     read -p "SAML IDP SSO URL: " SAML_IDP_SSO_URL
+    echo ""
+
+    echo_info "IAM Identity Store ID"
+    echo_info "  来源: IAM Identity Center 控制台 → Settings → Identity store ID"
+    echo_info "  示例: d-1234567890"
     read -p "IAM Identity Store ID: " IAM_IDENTITY_STORE_ID
+    echo ""
+
+    echo_info "PORTAL_SIGNOUT_URL（可选，用于登出后清除 IAM Identity Center session）"
+    echo_info "  来源: IAM Identity Center 控制台 → Applications → 你的应用 → IAM Identity Center sign-out URL"
+    echo_info "  格式: https://portal.sso.<region>.amazonaws.com.cn/saml/logout/<app-id>"
+    echo_info "  示例: https://portal.sso.cn-northwest-1.amazonaws.com.cn/saml/logout/NTAwMzYz..."
+    echo_info "  留空则登出后直接跳回登录页（不清除 IAM Identity Center session）"
+    read -p "PORTAL_SIGNOUT_URL (可留空): " PORTAL_SIGNOUT_URL
+    echo ""
+
     read -p "AWS Region (默认: cn-northwest-1): " AWS_REGION
     AWS_REGION=${AWS_REGION:-cn-northwest-1}
     
@@ -347,6 +373,7 @@ SAML_IDP_ENTITY_ID=$SAML_IDP_ENTITY_ID
 SAML_IDP_SSO_URL=$SAML_IDP_SSO_URL
 SAML_SP_ENTITY_ID=http://$EC2_IP:3000/api/v1/auth/saml/metadata
 SAML_SP_ACS_URL=http://$EC2_IP:3000/api/v1/auth/saml/callback
+PORTAL_SIGNOUT_URL=$PORTAL_SIGNOUT_URL
 
 IAM_IDENTITY_STORE_ID=$IAM_IDENTITY_STORE_ID
 AWS_REGION=$AWS_REGION

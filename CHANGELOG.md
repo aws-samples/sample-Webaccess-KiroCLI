@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.1] - 2026-03-02
+
+### Fixed
+
+- **SSO 登出后切换账号** - 修复用户登出后再次登录仍自动进入上次账号的问题
+  - 根因：AWS IAM Identity Center 不支持 SAML SLO，平台登出只清除本地 JWT，IdP session 仍有效
+  - 解决方案：登出时跳转到 IAM Identity Center sign-out URL，清除 IdP 侧 session
+  - 新增 `PORTAL_SIGNOUT_URL` 环境变量，配置 IAM Identity Center sign-out URL
+  - 登出流程：清除本地 JWT → 跳转 IdP sign-out → 用户手动返回平台重新登录
+  - 未配置 `PORTAL_SIGNOUT_URL` 时降级为原有行为（跳回 `/login`）
+
+- **`/api/v1/auth/saml/login` 路由丢失** - 修复 `@router.get` 装饰器缺失导致的 404 错误
+
+- **部署脚本 rsync 覆盖 `.env`** - `backup/deploy.sh` 同步后端代码时排除 `.env` 文件，防止覆盖生产环境配置
+
+### Added
+
+- **新增 `GET /api/v1/auth/portal-info` 端点** - 返回 IAM Identity Center sign-out URL，供前端使用
+- **登录页切换账号入口** - 配置 `PORTAL_SIGNOUT_URL` 后，登录页显示"切换账号"链接（备用入口）
+- **`install.sh` 配置提示优化** - 交互式安装时提供 SAML 各配置项的来源说明和示例值
+
+### Configuration
+
+新增环境变量（可选）：
+
+```env
+# 来源: IAM Identity Center 控制台 → Applications → 你的应用 → IAM Identity Center sign-out URL
+# 格式: https://portal.sso.<region>.amazonaws.com.cn/saml/logout/<app-id>
+PORTAL_SIGNOUT_URL=https://portal.sso.cn-northwest-1.amazonaws.com.cn/saml/logout/<app-id>
+```
+
+---
+
 ## [1.1.0] - 2026-02-27
 
 ### Added

@@ -16,6 +16,14 @@
         <template #icon><login-outlined /></template>
         使用 IAM Identity Center 登录
       </a-button>
+      <div v-if="portalSignoutUrl" class="switch-account">
+        <a-divider />
+        <a-typography-text type="secondary">需要切换账号？</a-typography-text>
+        <a :href="portalSignoutUrl" target="_blank" rel="noopener noreferrer">
+          前往 IAM Identity Center 登出
+        </a>
+        <a-typography-text type="secondary">后再登录</a-typography-text>
+      </div>
       <div class="login-footer">
         <a-typography-text type="secondary">
           登录即表示您同意使用条款和隐私政策
@@ -29,12 +37,19 @@
 import { ref, onMounted } from 'vue'
 import { CodeOutlined, LoginOutlined } from '@ant-design/icons-vue'
 import { getDeviceFingerprint } from '@/utils/device-fingerprint'
+import axios from 'axios'
 
 const loading = ref(false)
+const portalSignoutUrl = ref<string | null>(null)
 
 onMounted(async () => {
-  // 预先采集设备指纹，handleLogin 时使用
   await getDeviceFingerprint()
+  try {
+    const res = await axios.get('/api/v1/auth/portal-info')
+    portalSignoutUrl.value = res.data?.data?.portal_signout_url ?? null
+  } catch {
+    // 静默失败，不影响登录流程
+  }
 })
 
 function handleLogin() {
@@ -81,6 +96,15 @@ function handleLogin() {
 .login-logo p {
   color: #666;
   font-size: 14px;
+}
+.switch-account {
+  text-align: center;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 .login-footer {
   text-align: center;

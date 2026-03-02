@@ -70,6 +70,28 @@ def _get_client_ip(request: Request) -> str:
     return request.client.host if request.client else ""
 
 
+@router.get("/portal-info")
+async def portal_info():
+    """返回 IAM Identity Center portal 信息，供登录页展示切换账号入口"""
+    portal_signout_url = None
+    if settings.SAML_IDP_SSO_URL:
+        from urllib.parse import urlparse
+        parsed = urlparse(settings.SAML_IDP_SSO_URL)
+        # AWS IAM Identity Center portal 登出 URL
+        # SSO URL 格式: https://portal.sso.<region>.amazonaws.com/saml/assertion/<id>
+        # Portal URL 格式: https://start.<region>.home.awsapps.cn/directory/<dir-id>/signout
+        # 由于两者域名不同，直接从 SAML_IDP_ENTITY_ID 提取更可靠
+        # 但最简单的方式是让管理员在 .env 中配置 PORTAL_SIGNOUT_URL
+        if settings.PORTAL_SIGNOUT_URL:
+            portal_signout_url = settings.PORTAL_SIGNOUT_URL
+    return {
+        "success": True,
+        "data": {
+            "portal_signout_url": portal_signout_url
+        }
+    }
+
+
 @router.get("/saml/login")
 async def saml_login(request: Request):
     if not is_saml_configured():
