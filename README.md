@@ -406,10 +406,7 @@ That's it! The script will guide you through the rest.
 
 **Installation time**: ~10-15 minutes
 
-For detailed instructions, see:
-- **Quick Start Guide**: [docs/QUICK_START.md](docs/QUICK_START.md) - Step-by-step with troubleshooting
-- **Full Deployment Guide**: [docs/EC2_DEPLOYMENT_V1.1.md](docs/EC2_DEPLOYMENT_V1.1.md) - Manual deployment steps
-- **Script Documentation**: [scripts/README.md](scripts/README.md) - Installation script details
+For detailed manual deployment steps, see [EC2_DEPLOYMENT_V1.1.md](docs/EC2_DEPLOYMENT_V1.1.md).
 
 ---
 
