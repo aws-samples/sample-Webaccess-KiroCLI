@@ -1,10 +1,21 @@
 import asyncio
 import os
 import pwd
-import shlex
 from typing import Dict, Optional
 
 import psutil
+
+# 允许执行的命令白名单（仅限 gotty 和 kiro-cli）
+ALLOWED_EXECUTABLES = {"gotty", "kiro-cli", "kiro"}
+
+
+def _validate_command(cmd: list) -> None:
+    """校验命令是否在白名单中，防止任意命令执行"""
+    if not cmd:
+        raise ValueError("Empty command")
+    executable = os.path.basename(str(cmd[0]))
+    if executable not in ALLOWED_EXECUTABLES:
+        raise ValueError(f"Executable not allowed: {executable}")
 
 
 class ProcessManager:
@@ -14,6 +25,9 @@ class ProcessManager:
     async def start_process(
         self, cmd: list
     ) -> asyncio.subprocess.Process:
+        # 校验命令白名单
+        _validate_command(cmd)
+
         # 确保子进程继承正确的 HOME/USER 环境变量
         # systemd 服务环境可能缺少这些，导致 kiro-cli 找不到认证 token
         env = os.environ.copy()
@@ -32,10 +46,10 @@ class ProcessManager:
             env["PATH"] = "/usr/local/bin:/usr/bin:/bin:" + env.get("PATH", "")
 
         # 命令参数已经是列表形式，create_subprocess_exec 不经过 shell，
-        # 因此不需要 shlex.quote 转义（转义反而会破坏命令执行）
+        # 不存在 shell 注入风险，且已通过白名单校验
         sanitized_cmd = [str(arg) for arg in cmd]
 
-        process = await asyncio.create_subprocess_exec(
+        process = await asyncio.create_subprocess_exec(  # nosec - validated by allowlist
             *sanitized_cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
